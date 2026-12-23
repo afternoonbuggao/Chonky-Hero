@@ -1,7 +1,7 @@
 /* แมวลุง: skinned mesh, shell fur, costume, eyes and a cloth cape. */
 'use strict';
 const SKIN = /* glsl */`
-uniform mat4 uB[19]; uniform mat4 uM; attribute vec4 aBI, aBW;
+uniform mat4 uB[23]; uniform mat4 uM; attribute vec4 aBI, aBW;
 mat4 skinM(){return uB[int(aBI.x)]*(1.-aBW.y-aBW.z-aBW.w)+uB[int(aBI.y)]*aBW.y+uB[int(aBI.z)]*aBW.z+uB[int(aBI.w)]*aBW.w;}
 `;
 const SELF = /* glsl */`
@@ -62,7 +62,7 @@ void main(){
   float th=dot(T,normalize(uSun+V)); c+=SUNC*(alb+.04)*pow(sqrt(1.-th*th),38.)*.10*sh*sat(nl+.3)*vH;
   if(vC.a<.05){c+=SUNC*ggx(N,V,uSun,.42)*.05*sh; c+=skyTex(reflect(-V,N),6.)*.03;}
   c+=uFlash*vec3(1.6,.25,.12)*(rim+.2);
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c,dofA(vW));
 }`;
 const GEAR_V = SKIN + /* glsl */`
 attribute vec4 aN, aC; varying vec3 vW, vNn, vB; varying vec4 vC;
@@ -79,10 +79,10 @@ void main(){
   vec3 f0=mix(vec3(.04),alb,met); float fr=pow(1.-sat(dot(N,V)),5.);
   c+=SUNC*ggx(N,V,uSun,ro)*f0*sh*1.2+skyTex(normalize(reflect(-V,N)+vec3(0.,.05,0.)),2.+5.*ro)*(f0+(1.-ro)*fr*.6)*(met>.5?1.4:.7);
   c+=alb*SUNC*pow(sat(dot(-V,uSun)),2.)*pow(1.-sat(dot(N,V)),2.)*.25*sh*(1.-met);
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c,dofA(vW));
 }`;
 const EYE_V = /* glsl */`
-uniform mat4 uB[19]; uniform mat4 uM; varying vec3 vW, vL, vNn; 
+uniform mat4 uB[23]; uniform mat4 uM; varying vec3 vW, vL, vNn; 
 void main(){ mat4 m=uM*uB[2]; vL=normal; vec4 w=m*vec4(position,1.); vW=w.xyz; vNn=normalize(mat3(m)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`;
 const EYE_F = /* glsl */`
 varying vec3 vW, vL, vNn; uniform vec3 uLook; uniform float uBlink, uPupil, uTintA; uniform vec3 uTint;
@@ -101,15 +101,17 @@ void main(){
   c+=vec3(1.,.95,.88)*4.*smoothstep(.985,.993,dot(l,normalize(vec3(.42*sign(uLook.x+.0001)*0.+.30,.42,.86))))*(1.-uBlink);
   float lidY=mix(1.1,-1.1,uBlink); vec3 fur=mix(vec3(.34,.24,.16),uTint*.6,uTintA)*(hemi(N)+SUNC*.3*sat(dot(N,uSun))*sh); fur*=1.-.93*uBlink*smoothstep(.13,.06,abs(l.y+.30-.55*l.x*l.x));
   c=mix(c,fur,smoothstep(lidY-.04,lidY+.04,l.y));
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c,dofA(vW));
 }`;
 const DEPTH_F = `void main(){gl_FragColor=vec4(1.);}`;
 
+const STAND = (br, sw, t, st) => ({ 0: [-.22, 0, 0], 1: [-.07 + .012 * br, .03 * sw, 0], 2: [.02 + (st.headX || 0), st.headY || 0, st.headZ || 0], 4: [1.36, 0, -.05], 5: [1.30, 0, .05], 6: [.12, 0, 0], 7: [.16, 0, 0], 19: [-1.25, 0, 0], 20: [-1.22, 0, 0], 8: [-1.75, 0, 0], 9: [-1.62, 0, 0], 10: [.62, 0, 0], 11: [.52, 0, 0], 21: [1.2, Math.PI, 0], 22: [1.2, Math.PI, 0],
+  12: [-.35, .10 * sw, 0], 13: [.10, .14 * Math.sin(t * .9 - .5), 0], 14: [.18, .18 * Math.sin(t * .9 - 1), 0], 15: [.22, .22 * Math.sin(t * .9 - 1.5), 0], 16: [.26, .28 * Math.sin(t * .9 - 2), 0] });
 class Cat {
   constructor(o = {}) {
     const G = catGeo(); this.o = o; this.grp = new THREE.Group(); this.M = new THREE.Matrix4(); this.scale = o.scale || 1;
     this.pos = new THREE.Vector3(); this.quat = new THREE.Quaternion();
-    this.B = Array.from({ length: 19 }, () => new THREE.Matrix4()); this.rot = Array.from({ length: 19 }, () => [0, 0, 0]); this.scl = Array(19).fill(1); this.off = Array.from({ length: 19 }, () => [0, 0, 0]);
+    this.B = Array.from({ length: 23 }, () => new THREE.Matrix4()); this.rot = Array.from({ length: 23 }, () => [0, 0, 0]); this.scl = Array(23).fill(1); this.off = Array.from({ length: 23 }, () => [0, 0, 0]);
     const u = this.u = { uB: { value: this.B }, uM: { value: this.M }, uN: { value: 16 }, uDens: { value: 190 }, uWind: { value: 1 }, uTint: { value: new THREE.Color(o.tint || '#fff') }, uTintA: { value: o.tint ? .85 : 0 }, uFlash: { value: 0 },
       uShOn: { value: o.hero ? 1 : 0 }, uLook: { value: new THREE.Vector3(0, 0, 1) }, uBlink: { value: 0 }, uPupil: { value: .35 } };
     const add = (g, m) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; this.grp.add(x); return x; };
@@ -143,13 +145,16 @@ class Cat {
     }
     for (let i = 0; i < 5; i++) R[12 + i] = [lerp(.15 * s(p * 2.6 - i * .7), .05 * s(p * 14 - i), b) - (i ? .20 : .34) * (1 - idle) - (i ? .02 : .12) * b, lerp(.24, .08, b) * s(p * 1.9 - i * .6) - .10 * (st.bank || 0), 0];
     const B = this.belly, F = -B.y * 130 - B.v * 5 + (st.gy || 0) * 8 + 5 * s(k); B.v += F * Math.min(dt, .033); B.y = clamp(B.y + B.v * Math.min(dt, .033), -.8, .8); this.off[3] = [.018 * B.y * s(k * .5), .045 * B.y - .01, 0]; this.scl[3] = 1 + .05 * B.y;
+    for (let i = 19; i < 23; i++) R[i] = [0, 0, 0];
+    const w = this.st = damp(this.st ?? (st.stand || 0), st.stand || 0, 5, dt); if (w > .001) { // four paws on the ground, tail up, looking about
+      const br = s(t * 1.7), sw = s(t * .9), X = STAND(br, sw, t, st); for (const i in X) for (let c = 0; c < 3; c++) R[i][c] = lerp(R[i][c], X[i][c], w); }
     this.blinkT -= dt; if (this.blinkT < -.16) this.blinkT = 1.5 + Math.random() * 3.5; this.u.uBlink.value = Math.max(st.sleep || 0, .16 * (1 - (st.scare || 0)), this.blinkT < 0 ? 1 - Math.abs(this.blinkT + .08) / .08 : 0);
     this.u.uPupil.value = damp(this.u.uPupil.value, (st.scare || 0) > .1 ? 1 : .25 + .4 * b, 6, dt); this.u.uWind.value = .3 + .7 * (st.speed || 0) + .5 * b;
     this.update();
   }
   update() {
     const J = CATMESH.joints, P = CATMESH.parent;
-    for (let i = 0; i < 19; i++) {
+    for (let i = 0; i < 23; i++) {
       const j = J[i], r = this.rot[i], o = this.off[i], m = this._m; this._q.setFromEuler(this._e.set(r[0], r[1], r[2]));
       m.compose(this._v.set(j[0] + o[0], j[1] + o[1], j[2] + o[2]), this._q, this._s.setScalar(this.scl[i])); const e = m.elements; // times T(-j)
       for (let c = 0; c < 3; c++) e[12 + c] -= e[c] * j[0] + e[4 + c] * j[1] + e[8 + c] * j[2];
@@ -176,8 +181,8 @@ class Cape {
         float paw=min(length((pw-vec2(0.,.045))/vec2(1.15,.9))-.058,min(length((a-vec2(.030,-.058))/vec2(1.,1.3))-.022,length((a-vec2(.078,-.022))/vec2(1.,1.3))-.021));
         float aa=fwidth(rr)*.8+.002, disc=smoothstep(aa,-aa,rr-.150), ink=smoothstep(aa,-aa,min(paw,abs(rr-.134)-.007));
         vec3 alb=mix(vec3(.60,.012,.018),mix(vec3(.88,.47,.02),vec3(.50,.008,.012),ink),disc)*(1.+wv)*(1.-.45*hem);
-        vec3 c=alb*(SUNC*sat(nl)*sh*.42+hemi(N)*.85); c+=vec3(.95,.045,.02)*SUNC*sat(-nl)*cityShadow(vW)*.30; // sun glowing through the cloth
-        float f=pow(1.-sat(dot(N,V)),3.); c+=(vec3(.5,.05,.05)*hemi(N)+.02)*f*.6; c+=SUNC*ggx(N,V,uSun,.5)*.035*sh; gl_FragColor=vec4(c,1.);}` }));
+        vec3 c=alb*(SUNC*sat(nl)*sh*.27+hemi(N)*.85); c+=vec3(.62,.022,.012)*SUNC*sat(-nl)*cityShadow(vW)*.22; // sun glowing through the cloth
+        float f=pow(1.-sat(dot(N,V)),3.); c+=(vec3(.5,.05,.05)*hemi(N)+.02)*f*.6; c+=SUNC*ggx(N,V,uSun,.5)*.035*sh; gl_FragColor=vec4(c,dofA(vW));}` }));
     this.mesh.frustumCulled = false; this.dm = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: DEPTH_F })); this.dm.frustumCulled = false;
     this.v = new THREE.Vector3(); this.last = new THREE.Vector3(); this.reset();
   }

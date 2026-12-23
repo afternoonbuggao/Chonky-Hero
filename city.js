@@ -66,13 +66,13 @@ function propMesh(geo, max, o = {}) {
     mat3 rY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);} mat3 rX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);} mat3 rZ(float a){float c=cos(a),s=sin(a);return mat3(c,s,0.,-s,c,0.,0.,0.,1.);}
     void main(){ vec3 p=position*iB.xyz, n=normal/iB.xyz; vec3 a=iA.xyz; mat3 m=rY(iA.w)*rX(iR.x)*rZ(iR.y); vL=position; vI=iR; vSeed=iB.w; ${o.vert || ''}
       a=wrapP(a); vec3 w=a+m*p; vW=w; vNn=normalize(m*n); vC=aCol; vM=aMat; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: /* glsl */`varying vec3 vW,vNn,vC,vM,vL; varying vec4 vI; varying float vSeed;
+    fragmentShader: (o.pre || '') + /* glsl */`varying vec3 vW,vNn,vC,vM,vL; varying vec4 vI; varying float vSeed;
     void main(){ vec3 V=normalize(uCam-vW),N=normalize(vNn); vec3 alb=vC; float ro=vM.x,me=vM.y,em=vM.z; ${o.frag || ''}
-      float sh=cityShadow(vW+N*1.); float bl=cityT(vW).g; float ao=mix(.45,1.,smoothstep(-22.,14.,vW.y-bl));
+      float sh=cityShadow(vW+N*1.)${o.sh || ''}; float bl=cityT(vW).g; float ao=mix(.45,1.,smoothstep(-22.,14.,vW.y-bl));
       vec3 c=alb*(1.-me)*(SUNC*sat(dot(N,uSun))*sh*.36+hemi(N)*ao);
       vec3 f0=mix(vec3(.04),alb,me); c+=SUNC*ggx(N,V,uSun,ro)*f0*sh; vec3 rf=reflect(-V,N); float fr=pow(1.-sat(dot(N,V)),5.);
       c+=mix(vec3(.16,.13,.12),skyTex(normalize(vec3(rf.x,abs(rf.y)+.02,rf.z)),1.+6.*ro),smoothstep(-.15,.1,rf.y))*(f0+(1.-ro)*fr*.8*(1.-f0))*ao; c+=alb*em; ${o.post || ''}
-      gl_FragColor=vec4(${o.nohaze ? 'c' : 'haze(c,vW)'},1.); }` })); m.frustumCulled = false;
+      gl_FragColor=vec4(${o.nohaze ? 'c' : 'haze(c,vW)'},${o.nohaze ? '1.' : 'dofA(vW)'}); }` })); m.frustumCulled = false;
   m.A = A; m.B = B; m.R = R; m.n = 0;
   m.put = (x, y, z, yaw = 0, sx = 1, sy = sx, sz = sx, seed = 0, a = 0, b = 0, c = 0, d = 0) => { const k = m.n * 4; if (m.n >= max) return; A[k] = x; A[k + 1] = y; A[k + 2] = z; A[k + 3] = yaw; B[k] = sx; B[k + 1] = sy; B[k + 2] = sz; B[k + 3] = seed; R[k] = a; R[k + 1] = b; R[k + 2] = c; R[k + 3] = d; m.n++; };
   m.flush = () => { g.instanceCount = m.n; g.attributes.iA.needsUpdate = g.attributes.iB.needsUpdate = g.attributes.iR.needsUpdate = true; }; return m;
@@ -163,7 +163,7 @@ function buildCity(scene) {
         vec3 sk=skyTex(normalize(vec3(rf.x,abs(rf.y)+.01,rf.z)),1.5); float bld=smoothstep(.10,-.02,rf.y-(bh-vW.y)*.006); vec3 cy=mix(vec3(.20,.15,.15),vec3(.44,.27,.18),sat(dot(rf,-uSun)*.5+.5))*(.7+.6*texture(uNoise,rf.xy*2.+vW.xz*.01).g);
         c+=mix(sk,cy,bld)*fr*glass*mix(.5,1.,ao); c+=SUNC*ggx(n,V,uSun,.11)*sh*glass*.8; }
       else c+=SUNC*ggx(n,V,uSun,max(ro,.4))*.04*sh;
-      gl_FragColor=vec4(haze(c+emi,vW),1.); }` })); bm.frustumCulled = false; scene.add(bm);
+      gl_FragColor=vec4(haze(c+emi,vW),dofA(vW)); }` })); bm.frustumCulled = false; scene.add(bm);
 
   // ---- ground and river
   const gg = new THREE.PlaneGeometry(2 * CITY, 2 * CITY, 1, 1); gg.rotateX(-Math.PI / 2);
@@ -176,19 +176,19 @@ function buildCity(scene) {
         vec3 n=normalize(vec3(-d.x*2.6,1.,-d.y*2.6)); vec3 rf=reflect(-V,n); rf.y=abs(rf.y)+.004; rf=normalize(rf); float fr=.03+.97*pow(1.-sat(dot(n,V)),5.);
         vec3 sk=skyTex(rf,1.5); float hit=0.,s=9.; vec3 hp=vW; float jt=h21(gl_FragCoord.xy); for(int i=0;i<13;i++){ hp=vW+rf*s*(.85+.3*jt); float h=cityT(hp).b; if(h>hp.y){hit=1.;break;} s*=1.36; }
         if(hit>.5) sk=haze(mix(vec3(.15,.12,.13),vec3(.42,.25,.17),cityShadow(hp-rf*6.)*.6),hp);
-        c=mix(vec3(.050,.066,.060)*(1.+.9*sh),sk,fr*.92+.04); c+=SUNC*min(ggx(n,V,uSun,.17),30.)*fr*3.2*(1.-hit); gl_FragColor=vec4(haze(c,vW),1.); return; }
+        c=mix(vec3(.050,.066,.060)*(1.+.9*sh),sk,fr*.92+.04); c+=SUNC*min(ggx(n,V,uSun,.17),30.)*fr*3.2*(1.-hit); gl_FragColor=vec4(haze(c,vW),dofA(vW)); return; }
       vec2 bl=vec2(${BX}.,${BZ}.), id=floor(p/bl), f=p-id*bl; vec2 e=min(f,bl-f); vec4 n1=texture(uNoise,vW.xz*.021), n2=texture(uNoise,vW.xz*.17); float near=smoothstep(420.,60.,dist);
       float road=1.-step(${STREET}.,min(e.x,e.y)); bool park=id.x>3.5&&id.x<6.5&&id.y>7.5&&id.y<11.5, tem=id.x>7.5&&id.x<8.5&&id.y>12.5&&id.y<14.5; vec2 pc=vW.xz; 
       if(park){ vec2 g=p-vec2(480.,800.); road=1.-step(11.,min(min(g.x,360.-g.x),min(g.y,400.-g.y))); }
       if(tem&&p.y>1311.&&p.y<1489.&&e.x>11.) road=0.;
       if(road>.5){ alb=vec3(.075,.070,.072)*(.7+.5*n1.r+.45*(n2.b-.4)*near); ro=.75; bool cross=e.x<${STREET}.&&e.y<${STREET}.; if(!cross){ bool alongZ=e.x<${STREET}.; float a=alongZ?e.x:e.y,b=alongZ?f.y:f.x, l=alongZ?bl.y:bl.x; float m=ln(a-.18,.07); m=max(m,ln(a-5.4,.08)*step(.5,fract(b/9.))); float ed=min(b,l-b)-${STREET}.; m=max(m,step(1.2,ed)*step(ed,4.4)*smoothstep(.06,-.06,abs(fract(a/1.5)-.5)-.25)*step(a,10.)*.9); alb=mix(alb,vec3(.62,.56,.46),m*(.55+.4*n1.g)); } }
-      else if(park){ float lake=length((p-vec2(660.,1000.))*vec2(1.,1.3)); if(lake<58.+8.*n1.r){ vec3 rf=reflect(-V,normalize(vec3((n2.a-.5)*.04,1.,(n2.r-.5)*.04))); c=mix(vec3(.03,.05,.045),skyTex(vec3(rf.x,abs(rf.y),rf.z),2.),.05+.95*pow(1.-sat(V.y),5.)); gl_FragColor=vec4(haze(c,vW),1.); return; }
+      else if(park){ float lake=length((p-vec2(660.,1000.))*vec2(1.,1.3)); if(lake<58.+8.*n1.r){ vec3 rf=reflect(-V,normalize(vec3((n2.a-.5)*.04,1.,(n2.r-.5)*.04))); c=mix(vec3(.03,.05,.045),skyTex(vec3(rf.x,abs(rf.y),rf.z),2.),.05+.95*pow(1.-sat(V.y),5.)); gl_FragColor=vec4(haze(c,vW),dofA(vW)); return; }
         float w=abs(fract((p.x+18.*sin(p.y*.03))/90.)-.5)*90.; w=min(w,abs(lake-72.)); alb=mix(vec3(.13,.19,.045),vec3(.24,.25,.07),n1.r)*(.6+.8*n2.g); alb=mix(alb,vec3(.50,.40,.28),smoothstep(2.6,2.,w)); }
       else { alb=vec3(.40,.35,.31)*(.7+.5*n1.g); if(tem) alb=vec3(.62,.52,.42)*(.75+.4*n1.r); vec2 s=abs(fract(vW.xz/(tem?3.:1.5))-.5); alb*=1.-.22*smoothstep(.47,.49,max(s.x,s.y))*near; if(min(e.x,e.y)<${STREET}.35) alb*=1.35; }
       c=alb*(SUNC*N.y*uSun.y*sh*.50+hemi(N)*ao);
       vec2 lp=mod(p,vec2(30.,25.))-vec2(15.,12.5); if(road<.5&&!park||road>.5) c+=alb*vec3(2.4,1.25,.45)*exp(-dot(lp,lp)*.035)*(1.-sh*.8)*.55;
       vec3 rf=reflect(-V,N); c+=skyTex(rf,5.)*pow(1.-sat(V.y),5.)*.28*(road>.5?1.:.4); c+=SUNC*ggx(normalize(N+vec3(n2.g-.5,0.,n2.r-.5)*.1),V,uSun,.45)*.05*sh;
-      gl_FragColor=vec4(haze(c,vW),1.); }` })); gm.frustumCulled = false; scene.add(gm);
+      gl_FragColor=vec4(haze(c,vW),dofA(vW)); }` })); gm.frustumCulled = false; scene.add(gm);
 
   // ---- trees
   const tg = new GB(), blob = (x, y, z, r, s) => { const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + .30 * Math.sin(a * 2.1 + s) * Math.cos(b * 2.7 + s) + .22 * Math.sin(c * 3.3 + a * 2); p.setXYZ(i, a * k, b * k * .85, c * k); const l = Math.hypot(a, b, c); g.attributes.normal.setXYZ(i, a / l, b / l, c / l); } tg.add(g, '#4d6a22', .9, 0, 0, new THREE.Matrix4().setPosition(x, y, z)); };
@@ -213,6 +213,24 @@ function buildCity(scene) {
   bgB.rod([tx, 58, 0], [tx, tH - 6, 0], 3.2, '#d8cdbd', .6, 0, 0, 8, 2); bgB.add(new THREE.ConeGeometry(2.6, 12, 8), '#f0c04a', .25, 1, .1, new THREE.Matrix4().setPosition(tx, tH, 0)); bgB.box(tx, 40, 0, 3, 3, 18, '#d8cdbd', .7);
   const brm = propMesh(bgB.geo(), 2); for (const z of [500, 1900]) { brm.put(1200, 0, z); solids.push({ x: 1200, y: yD - 1.2, z, hx: BL / 2, hy: 3.5, hz: 10.5 }, { x: 1200 + tx, y: 58, z, hx: 3, hy: 58, hz: 3 }); } brm.flush(); scene.add(brm);
 
+  // ---- the rooftop where แมวลุง keeps watch: stone corner pier, door hut, lights, plants
+  const hs = solids.filter(b => Math.hypot(b.x - 1358, b.z - 847) < 12).sort((a, b) => b.y + b.hy - a.y - a.hy)[0], top = hs.y + hs.hy, perch = { x: hs.x + hs.hx - 1.5, y: top + 2.32, z: hs.z + hs.hz - 1.5 };
+  const rg = new GB(), stone = '#a89a88', bx = (x, y, z, a, b, c, col, r, m, e, ry) => rg.box(x, y, z, a, b, c, col, r, m, e, ry); // origin: pier centre on the roof
+  bx(0, .95, 0, 2.3, 1.9, 2.3, stone, .85); bx(0, .22, 0, 2.7, .44, 2.7, '#8e8172', .9); bx(0, 1.86, 0, 2.62, .16, 2.62, '#b6a894', .8); bx(0, 2.0, 0, 2.86, .14, 2.86, '#bfb19c', .8); bx(0, 2.2, 0, 2.66, .26, 2.66, '#b3a590', .85);
+  for (const [a, b, r] of [[0, 1.16, 0], [1.16, 0, Math.PI / 2], [0, -1.16, 0], [-1.16, 0, Math.PI / 2]]) { bx(a, 1.1, b, 1.5, 1.0, .06, '#8f8271', .9, 0, 0, r); }
+  const wire = (a, b, sag, n) => { let p = null; for (let i = 0; i <= n; i++) { const t = i / n, q = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), lerp(a[2], b[2], t)]; if (p) rg.rod(p, q, .012, '#15110f', .8, 0, 0, 4); if (i % 2 === 1) { rg.rod(q, [q[0], q[1] - .12, q[2]], .03, '#1c1714', .6, 0, 0, 5); rg.add(new THREE.SphereGeometry(.075, 10, 8), '#ffb45a', .3, 0, 9, new THREE.Matrix4().setPosition(q[0], q[1] - .19, q[2])); } p = q; } };
+  for (const [x, z] of [[-1.7, -8.5], [-8.5, -1.7], [-9, -9]]) rg.rod([x, 0, z], [x, 3.9, z], .05, '#2a2523', .5, .6, 0, 8); wire([-1.7, 3.85, -8.5], [-9, 3.85, -9], .5, 14); wire([-8.5, 3.85, -1.7], [-9, 3.85, -9], .5, 14); wire([-1.7, 3.85, -8.5], [-8.5, 3.85, -1.7], .7, 20);
+  bx(-6.6, 1.5, -11.6, 4.4, 3, 3.4, '#8d5a44', .9); bx(-6.6, 3.08, -11.6, 4.9, .2, 3.9, '#574a42', .8); bx(-6.6, 1.1, -9.88, 1.1, 2.2, .1, '#27414a', .5); bx(-7.9, 1.8, -9.87, .8, .9, .08, '#ffc070', .3, 0, 2.6); bx(-5.3, 1.8, -9.87, .8, .9, .08, '#ffc070', .3, 0, 2.6); rg.add(new THREE.SphereGeometry(.13, 12, 8), '#ffd9a0', .3, 0, 8, new THREE.Matrix4().setPosition(-6.6, 2.5, -9.75));
+  const pot = (x, z, s) => { rg.rod([x, 0, z], [x, .5 * s, z], .2 * s, '#a4552f', .8, 0, 0, 12, .28 * s); for (let i = 0; i < 26; i++) { const a = R() * 6.28, e = .5 + R() * .9, l = (.5 + R() * .7) * s, t = [x + Math.cos(a) * Math.cos(e) * l, .5 * s + Math.sin(e) * l, z + Math.sin(a) * Math.cos(e) * l]; rg.rod([x, .48 * s, z], t, .035 * s, ['#3f6a24', '#5a7f2c', '#2f5a28'][i % 3], .6, 0, 0, 3, .006); } };
+  pot(-2.3, .1, 1.1); pot(-3.1, .3, .8); pot(.2, -2.6, 1.25); pot(.3, -3.7, .85); pot(-4.6, .2, 1.3); pot(.2, -5.4, 1.1);
+  bx(-3.4, .45, -4.6, 1.9, .08, .5, '#6e4a2e', .7); for (const k of [-.8, .8]) bx(-3.4 + k, .2, -4.6, .08, .42, .45, '#2a2523', .5, .6); // bench
+  rg.rod([-2.3, 0, -2.1], [-2.3, .13, -2.1], .26, '#d5dbe0', .25, .9, 0, 20, .3); // food bowl
+  bx(-10.5, .9, -4.4, 1.5, 1.6, 1.1, '#9b9a96', .5, .4); bx(-10.5, .9, -6.2, 1.5, 1.6, 1.1, '#9b9a96', .5, .4); rg.rod([-9.2, 0, -12.5], [-9.2, 6.4, -12.5], .04, '#2a2523', .4, .8, 0, 6); for (let i = 0; i < 5; i++) rg.rod([-9.9 + i * .06, 5.2 + i * .26, -12.5], [-8.5 - i * .06, 5.2 + i * .26, -12.5], .018, '#3a3532', .4, .8, 0, 4);
+  const rm = propMesh(rg.geo(), 1, { pre: SELF, uniforms: { uShOn: { value: 1 } }, sh: '*mix(1.,selfSh(vW+N*.02,.004),step(vL.y,2.6)*step(-2.,vL.x)*step(-2.,vL.z))', frag: /* glsl */`if(me<.1&&em<.1){ vec3 w=abs(N); w/=w.x+w.y+w.z; vec2 a=vL.zy,b=vL.xz,c2=vL.xy; vec4 q=texture(uNoise,a*.31)*w.x+texture(uNoise,b*.31)*w.y+texture(uNoise,c2*.31)*w.z, q2=texture(uNoise,a*1.9)*w.x+texture(uNoise,b*1.9)*w.y+texture(uNoise,c2*1.9)*w.z, q3=texture(uNoise,a*vec2(1.3,.12))*w.x+texture(uNoise,c2*vec2(1.3,.12))*w.z+q*w.y;
+      float st=step(max(abs(vL.x),abs(vL.z)),1.45); alb*=mix(1.,(.62+.62*q.r)*(.78+.42*q2.g)*(.72+.45*q3.g),st*.9+.1); alb*=1.-st*.55*smoothstep(.60,.66,q2.b)*smoothstep(.45,.62,q.g); N=normalize(N+st*vec3(q2.r-.5,q2.g-.5,q2.b-.5)*.55); ro=mix(ro,ro-.35*smoothstep(.5,.7,q.r),st);
+      vec3 r=vW-uCat; float ct=max(0.,1.-length(r.xz)/1.15); if(vL.y>2.3&&length(r)<4.) alb*=1.-.55*ct*ct*smoothstep(2.2,.6,uCat.y-vW.y); }` });
+  rm.put(perch.x, top, perch.z); rm.flush(); scene.add(rm);
+
   // ---- traffic
   const cg = new GB(); const pro = [[-2.2, .35], [-2.25, .8], [-1.55, .95], [-1.0, 1.42], [.55, 1.42], [1.15, .95], [2.1, .82], [2.25, .4]]; { const sh = new THREE.Shape(pro.map(p => new THREE.Vector2(...p))), ex = new THREE.ExtrudeGeometry(sh, { depth: 1.7, bevelEnabled: false }); ex.translate(0, 0, -.85); ex.rotateY(-Math.PI / 2); cg.add(ex, '#ffffff', .28, .0); }
   cg.box(0, 1.18, -.2, 1.74, .34, 1.5, '#0b0d10', .1); cg.box(0, .3, 0, 1.6, .3, 3.9, '#0a0a0a', .9); for (const s of [-1, 1]) { cg.box(s * .6, .72, 2.22, .35, .16, .12, '#fff2d0', .4, 0, 7); cg.box(s * .6, .76, -2.22, .4, .14, .12, '#ff1a08', .4, 0, 5); }
@@ -226,9 +244,10 @@ function buildCity(scene) {
   /* pushes point p (radius r) out of buildings; returns the hit normal or null */
   const hitN = new THREE.Vector3(); const collide = (p, r) => { let hit = null; const x = mod(p.x), z = mod(p.z); for (const b of grid[(z / cellS | 0) * NC + (x / cellS | 0)]) { const dx = wrapN(x - b.x, 0), dz = wrapN(z - b.z, 0), ax = b.hx + r - Math.abs(dx), az = b.hz + r - Math.abs(dz), up = b.y + b.hy + r - p.y, dn = p.y - (b.y - r); if (ax > 0 && az > 0 && up > 0 && dn > 0) { const m = Math.min(ax, az, up, b.y > 5 ? dn : 1e9); hit = hitN; if (m === up) { p.y += up; hit.set(0, 1, 0); } else if (m === ax) { p.x += Math.sign(dx) * ax; hit.set(Math.sign(dx), 0, 0); } else if (m === az) { p.z += Math.sign(dz) * az; hit.set(0, 0, Math.sign(dz)); } else { p.y -= dn; hit.set(0, -1, 0); } } } return hit; };
   const inside = (x, y, z, r) => { x = mod(x); z = mod(z); for (const b of grid[(z / cellS | 0) * NC + (x / cellS | 0)]) if (Math.abs(wrapN(x - b.x, 0)) < b.hx + r && Math.abs(wrapN(z - b.z, 0)) < b.hz + r && y > b.y - r && y < b.y + b.hy + r) return true; return false; };
-  return { boxes: boxes.length / 8, trees: trees.length, roofs, heightAt, collide, inside, meshes: { bm, gm, tm, cm } };
+  solids.push({ x: perch.x, y: top, z: perch.z, hx: 1.35, hy: 2.3, hz: 1.35 }); { const k = solids[solids.length - 1]; for (let i = Math.floor((k.x - 5) / cellS); i <= Math.floor((k.x + 5) / cellS); i++) for (let j = Math.floor((k.z - 5) / cellS); j <= Math.floor((k.z + 5) / cellS); j++) grid[j * NC + i].push(k); }
+  return { perch, boxes: boxes.length / 8, trees: trees.length, roofs, heightAt, collide, inside, meshes: { bm, gm, tm, cm } };
 }
 function skyMesh() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), mat({ side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*50.,1.);gl_Position=p;}`,
-    fragmentShader: /* glsl */`varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=skyTex(d,0.);if(d.y<.004)c=mix(atmo(vec3(d.x,.015,d.z)),c,smoothstep(-.01,.004,d.y));float s=dot(d,uSun);float cl=sat((dot(c,vec3(.33))-.2)*1.);c+=vec3(1.,.72,.42)*(smoothstep(.99955,.99972,s)*26.+pow(sat(s),900.)*2.2);gl_FragColor=vec4(c,1.);}` })); m.frustumCulled = false; m.renderOrder = -10; return m;
+    fragmentShader: /* glsl */`varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=skyTex(d,0.);if(d.y<.004)c=mix(atmo(vec3(d.x,.015,d.z)),c,smoothstep(-.01,.004,d.y));float s=dot(d,uSun);float cl=sat((dot(c,vec3(.33))-.2)*1.);c+=vec3(1.,.72,.42)*(smoothstep(.99955,.99972,s)*26.+pow(sat(s),900.)*2.2);gl_FragColor=vec4(c,uDof.w);}` })); m.frustumCulled = false; m.renderOrder = -10; return m;
 }

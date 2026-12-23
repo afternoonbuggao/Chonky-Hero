@@ -4,12 +4,14 @@ const CITY = 2400, SUN = new THREE.Vector3(0.30, 0.262, 1).normalize();
 const U = { // uniforms every material shares
   uSun: { value: SUN }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3() },
   uSky: { value: null }, uCity: { value: null }, uNoise: { value: null },
+  uKey: { value: 0 }, // 1 = the title's evening sun always reaches the cat
+  uDof: { value: new THREE.Vector4(8, 1, 30, 0) },
   uShT: { value: null }, uShM: { value: new THREE.Matrix4() }, uCat: { value: new THREE.Vector3() }
 };
 const GLSL = /* glsl */`
 precision highp float; precision highp int;
 uniform vec3 uSun, uCam, uCat; uniform float uTime;
-uniform sampler2D uSky, uCity, uNoise;
+uniform sampler2D uSky, uCity, uNoise; uniform float uKey; uniform vec4 uDof; // focus distance, sharp range, falloff, strength
 #define PI 3.14159265
 #define CITY 2400.
 #define sat(x) clamp(x,0.,1.)
@@ -35,8 +37,9 @@ vec3 hemi(vec3 n){ // ambient light
   vec3 up=vec3(.30,.37,.60), side=mix(vec3(.27,.26,.37),vec3(.62,.38,.28),sat(dot(n,normalize(vec3(uSun.x,0.,uSun.z)))*.5+.5)), dn=vec3(.24,.17,.13);
   return n.y>0.?mix(side,up,n.y):mix(side,dn,-n.y);
 }
+float dofA(vec3 p){float d=distance(p,uCam)-uDof.x;return uDof.w*sat((abs(d)-uDof.y)/(d<0.?uDof.x*.6:uDof.z));}
 vec4 cityT(vec3 p){return texture(uCity,p.xz/CITY);}
-float cityShadow(vec3 p){float s=cityT(p).r;return smoothstep(-1.5,2.5+.02*max(p.y,0.),p.y-s);}
+float cityShadow(vec3 p){float s=cityT(p).r;return max(smoothstep(-1.5,2.5+.02*max(p.y,0.),p.y-s),uKey*smoothstep(17.,9.,distance(p,uCat)));}
 vec3 haze(vec3 c,vec3 p){
   vec3 v=p-uCam; float d=length(v); v/=d;
   float k=.00047, H=230.; // thicker near the ground

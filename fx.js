@@ -9,18 +9,20 @@ class Pipeline {
     this.mDown = P(`void main(){vec3 c=texture2D(t,u).rgb*4.;for(int i=0;i<4;i++){vec2 o=vec2(i%2,i/2)*2.-1.;c+=texture2D(t,u+o*px).rgb;}gl_FragColor=vec4(c*.125,1.);}`);
     this.mUp = P(`void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i%2,i/2)*2.-1.;c+=texture2D(t,u+o*px*.5).rgb*2.;}vec2 a=vec2(px.x,0.),b=vec2(0.,px.y);c+=texture2D(t,u+a).rgb+texture2D(t,u-a).rgb+texture2D(t,u+b).rgb+texture2D(t,u-b).rgb;gl_FragColor=vec4(c/12.,1.);}`, {}); this.mUp.blending = THREE.CustomBlending; this.mUp.blendSrc = this.mUp.blendDst = THREE.OneFactor;
     this.mRay = P(`uniform vec2 sun;uniform float on;void main(){vec3 c=vec3(0.);vec2 d=(sun-u)*.86/22.,p=u;p+=d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));float w=1.;for(int i=0;i<22;i++){c+=texture2D(t,p).rgb*w;w*=.95;p+=d;}gl_FragColor=vec4(c*on/14.,1.);}`, { sun: { value: new THREE.Vector2() }, on: { value: 0 } });
-    this.mOut = P(`uniform sampler2D bl,ry;uniform float boost,time,hurt,fade,asp;uniform vec2 sun;
+    this.mDof = P(`uniform float R,asp;void main(){vec4 c0=texture2D(t,u);vec3 c=vec3(0.);float w=0.;float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.28;for(int i=0;i<40;i++){float r=sqrt((float(i)+.5)/40.),a=float(i)*2.39996+j;vec4 s=texture2D(t,u+vec2(cos(a)/asp,sin(a))*r*R);float k=smoothstep(r-.12,r+.12,s.a)+.0005;vec3 q=min(s.rgb,vec3(18.));k*=1.+.35*max(q.r,max(q.g,q.b));c+=q*k;w+=k;}gl_FragColor=vec4(c/w,1.);}`, { R: { value: .016 }, asp: { value: 1 } });
+    this.mOut = P(`uniform sampler2D bl,ry,df;uniform float dofOn;uniform float boost,time,hurt,fade,asp;uniform vec2 sun;
       vec3 tm(vec3 x){x*=.80;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){vec2 q=u-.5;float r=dot(q,q);vec3 c;float b=boost*smoothstep(.05,.45,r);
         if(b>.01||hurt>.01){c=vec3(0.);float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));for(int i=0;i<7;i++){float k=(float(i)+j)/7.;vec2 o=q*k*(b*.13+hurt*.015);vec3 s=vec3(texture2D(t,u-o*1.05).r,texture2D(t,u-o).g,texture2D(t,u-o*.95).b);c+=min(s,vec3(12.));}c/=7.;}else c=min(texture2D(t,u).rgb,vec3(40.));
+        if(dofOn>.01){vec4 s=texture2D(t,u);c=mix(c,texture2D(df,u).rgb,smoothstep(.03,.30,s.a));}
         c+=texture2D(bl,u).rgb*.085+texture2D(ry,u).rgb*vec3(1.,.72,.45)*.55; c*=1.-r*.62; c+=vec3(.9,.06,.02)*hurt*r;
         c=tm(c); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.13); c=mix(c,c*c*(3.-2.*c),.22); c+=vec3(-.006,.0,.018)*(1.-l)+vec3(.012,.004,-.012)*l;
-        c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+time*60.,vec2(12.9898,78.233)))*43758.5)-.5)*.016; gl_FragColor=vec4(c*fade,1.);}`, { bl: { value: null }, ry: { value: null }, boost: { value: 0 }, time: U.uTime, hurt: { value: 0 }, fade: { value: 1 }, sun: { value: new THREE.Vector2() }, asp: { value: 1 } });
+        c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+time*60.,vec2(12.9898,78.233)))*43758.5)-.5)*.016; gl_FragColor=vec4(c*fade,1.);}`, { df: { value: null }, dofOn: { value: 0 }, bl: { value: null }, ry: { value: null }, boost: { value: 0 }, time: U.uTime, hurt: { value: 0 }, fade: { value: 1 }, sun: { value: new THREE.Vector2() }, asp: { value: 1 } });
     this.rts = [];
   }
   size(w, h) {
     this.rts.forEach(x => x.dispose()); const mk = (w, h, o) => { const t = new THREE.WebGLRenderTarget(Math.max(2, w | 0), Math.max(2, h | 0), Object.assign({ type: this.type, depthBuffer: false }, o)); this.rts.push(t); return t; }; this.rts = [];
-    this.main = mk(w, h, { depthBuffer: true, samples: 4 }); this.b = []; for (let i = 0; i < 6; i++) this.b.push(mk(w >> (i + 2), h >> (i + 2))); this.ray = mk(w >> 3, h >> 3);
+    this.main = mk(w, h, { depthBuffer: true, samples: 4 }); this.b = []; for (let i = 0; i < 6; i++) this.b.push(mk(w >> (i + 2), h >> (i + 2))); this.ray = mk(w >> 3, h >> 3); this.dof = mk(w >> 1, h >> 1);
   }
   pass(m, src, dst) { m.uniforms.t.value = src.texture; m.uniforms.px.value.set(1 / src.width, 1 / src.height); this.q.material = m; this.r.setRenderTarget(dst); this.r.render(this.scene, this.cam); }
   render(scene, cam) {
@@ -28,6 +30,7 @@ class Pipeline {
     this.pass(this.mPre, this.main, b[0]); const v = new THREE.Vector3().copy(SUN).multiplyScalar(500).add(cam.position).project(cam), f = SUN.dot(cam.getWorldDirection(new THREE.Vector3()));
     this.mRay.uniforms.sun.value.set(v.x * .5 + .5, v.y * .5 + .5); this.mRay.uniforms.on.value = clamp((f - .25) * 1.8, 0, 1); this.pass(this.mDown, b[0], this.ray); const tmp = b[1]; this.pass(this.mRay, this.ray, tmp); this.pass(this.mDown, tmp, this.ray);
     for (let i = 1; i < 6; i++) this.pass(this.mDown, b[i - 1], b[i]); r.autoClear = false; for (let i = 5; i > 0; i--) this.pass(this.mUp, b[i], b[i - 1]);
+    const dn = U.uDof.value.w; this.mOut.uniforms.dofOn.value = dn; if (dn > .01) { this.mDof.uniforms.asp.value = this.main.width / this.main.height; this.pass(this.mDof, this.main, this.dof); this.mOut.uniforms.df.value = this.dof.texture; }
     this.mOut.uniforms.bl.value = b[0].texture; this.mOut.uniforms.ry.value = this.ray.texture; this.pass(this.mOut, this.main, null); r.autoClear = true;
   }
 }
@@ -94,4 +97,10 @@ class Sound {
   /* "me-ow": sawtooth glottis through two gliding formants */
   meow(p = 1, v = .5, len = .62, when = 0) { if (!this.c) return; const c = this.c, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); o.type = 'sawtooth'; const F = (a, ...pts) => { a.setValueAtTime(pts[0][1], t); for (const [x, y] of pts.slice(1)) a.linearRampToValueAtTime(y, t + x * len); }; F(o.frequency, [0, 480 * p], [.25, 760 * p], [.6, 640 * p], [1, 360 * p]); l.frequency.value = 7; lg.gain.value = 12 * p; l.connect(lg).connect(o.frequency); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .07); g.gain.setValueAtTime(v, t + len * .55); g.gain.exponentialRampToValueAtTime(.0001, t + len); for (const [q, a, pts] of [[7, 1, [[0, 420], [.22, 950], [.6, 900], [1, 480]]], [9, .8, [[0, 2300], [.22, 1900], [.6, 1350], [1, 850]]], [8, .25, [[0, 3300], [1, 2800]]]]) { const f = c.createBiquadFilter(), fg = c.createGain(); f.type = 'bandpass'; f.Q.value = q; fg.gain.value = a; F(f.frequency, ...pts.map(([x, y]) => [x, y * Math.pow(p, .4)])); o.connect(f).connect(fg).connect(g); } g.connect(this.out); g.connect(this.rv); o.start(t); l.start(t); o.stop(t + len + .05); l.stop(t + len + .05); }
   end() { if (!this.c) return; const t = this.c.currentTime;[74, 70, 69, 62].forEach((m, i) => this.osc('triangle', 440 * Math.pow(2, (m - 69) / 12), t + i * .16, .01, .5, .2, this.rv)); }
+}
+
+function birds(scene) {
+  const g = new GB(), T = (a, b, c, n) => { const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); t.computeVertexNormals(); g.add(t, '#2b2730', .8); }; T([0, 0, .5], [0, 0, -.35], [1.15, 0, -.25]); T([0, 0, .5], [-1.15, 0, -.25], [0, 0, -.35]); T([0, .03, .55], [.09, 0, -.5], [-.09, 0, -.5]);
+  const m = propMesh(g.geo(), 54, { side: THREE.DoubleSide, vert: 'p.y+=abs(p.x)*sin(uTime*(8.+3.*fract(iB.w*7.))+iB.w*40.)*.75; float an=uTime*iR.z+iB.w*.9; a.xz+=vec2(cos(an),sin(an))*iR.w; m=rY(-an);' }), R = mulberry(4);
+  for (const [x, y, z, r, w] of [[1440, 92, 960, 70, .13], [1300, 78, 760, 55, -.15], [1250, 60, 1050, 90, .1], [1600, 150, 1200, 110, .08]]) for (let i = 0; i < 13; i++) m.put(x + R() * 26, y + R() * 14, z + R() * 26, 0, w > 0 ? .8 : .8, .8, w > 0 ? .8 : -.8, R() * .9, 0, 0, w, r + R() * 14); m.flush(); scene.add(m);
 }

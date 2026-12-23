@@ -107,7 +107,7 @@ def orient(v,t,n):
     if (fn*n[t[:,0]]).sum()<0: t=t[:,::-1]
     return t
 # ---------- skin
-NB=19
+NB=23
 def weights(p,rigid=None):
     P=parts(p); W=np.zeros((len(p),NB),np.float32); T=P['torso']
     z=p[:,2]; ch=ss(-.28,.18,z); W[:,1]=ch; W[:,0]=1-ch
@@ -122,8 +122,8 @@ def weights(p,rigid=None):
     e=ss(.33,.40,p[:,1])*(np.abs(p[:,0])>.06)*(z>.5)
     add([17],e*(p[:,0]>0),[1]);add([18],e*(p[:,0]<0),[1])
     for i,n in enumerate('LR'):
-        a=ss(-.05,.05,np.minimum(np.minimum(T,P['head']),P['F'+'RL'[i]])-P['F'+n])*(1-hd); l=ss(.7,1.3,P['tF'+n]); add([4+i,6+i],a,[1-l,l])
-        a=ss(-.06,.06,np.minimum(np.minimum(T,P['H'+'RL'[i]]),P['tail'])-P['H'+n]); l=ss(.7,1.3,P['tH'+n]); add([8+i,10+i],a,[1-l,l])
+        a=ss(-.05,.05,np.minimum(np.minimum(T,P['head']),P['F'+'RL'[i]])-P['F'+n])*(1-hd); l=ss(.7,1.3,P['tF'+n]); w=ss(1.8,2.15,P['tF'+n]); add([4+i,6+i,19+i],a,[1-l,l*(1-w),l*w])
+        a=ss(-.06,.06,np.minimum(np.minimum(T,P['H'+'RL'[i]]),P['tail'])-P['H'+n]); l=ss(.7,1.3,P['tH'+n]); w=ss(1.8,2.15,P['tH'+n]); add([8+i,10+i,21+i],a,[1-l,l*(1-w),l*w])
     a=ss(-.03,.03,np.minimum(T,np.minimum(P['HL'],P['HR']))-P['tail']);t=P['ttail']
     add(range(12,17),a,[np.clip(1-np.abs(t-(k+.5)),0,1)+(k==0)*(t<.5)*(.5-t)+(k==4)*(t>4.5)*(t-4.5) for k in range(5)])
     if rigid is not None: W[:]=0; W[:,rigid]=1
@@ -298,6 +298,6 @@ if __name__=='__main__':
     put('gp',pad(s16(cat[0])));put('gn',pad(s8(cat[1])));put('gc',np.c_[u8(np.sqrt(np.clip(cat[2],0,1))),u8(cat[3][:,0]*.5+.5*(cat[3][:,1]>0))])
     put('gbi',cat[4]);put('gbw',cat[5]);put('gi',cat[6].astype(np.uint16));out['gnv']=off
     out['eye']=[*EYE,ER]
-    out['joints']=[(0,0,-.25),(0,.02,.12),(0,.1,.47),(0,-.1,-.05),FL[0],mir(FL[0],-1),FL[1],mir(FL[1],-1),HL[0],mir(HL[0],-1),HL[1],mir(HL[1],-1),*TL[:5],(.11,.3,.6),(-.11,.3,.6)]
-    out['parent']=[-1,0,1,0,1,1,4,5,0,0,8,9,0,12,13,14,15,2,2]
+    out['joints']=[(0,0,-.25),(0,.02,.12),(0,.1,.47),(0,-.1,-.05),FL[0],mir(FL[0],-1),FL[1],mir(FL[1],-1),HL[0],mir(HL[0],-1),HL[1],mir(HL[1],-1),*TL[:5],(.11,.3,.6),(-.11,.3,.6),FL[2],mir(FL[2],-1),HL[2],mir(HL[2],-1)]
+    out['parent']=[-1,0,1,0,1,1,4,5,0,0,8,9,0,12,13,14,15,2,2,6,7,10,11]
     s='window.CATMESH='+json.dumps(out)+';'; open('../catmesh.js','w').write(s); print('gearverts',off,'bytes',len(s))
