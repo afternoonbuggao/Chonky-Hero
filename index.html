@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>แมวลุงเหินเวหา</title>
+<meta name="claude:search" content="แมวลุงเหินเวหา (Uncle Cat flying game): a playable 3D flying game for phones. A chubby tabby cat in a red cape and yellow mask flies through a sunset river city, collects fish treats, passes through golden rings, rescues kittens in bubbles and blasts flying robot vacuums with a meow before the timer runs out. Drag to steer, hold arrow buttons to climb or descend, hold a button to boost.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,500;0,700;1,800&display=swap">
+<style>
+:root{--red:#d3141b;--gold:#ffc23d;--ink:#2a0f12;--pt:env(safe-area-inset-top,0px);--pb:env(safe-area-inset-bottom,0px);--pl:env(safe-area-inset-left,0px);--pr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#c98a72;color:#fff;font:500 16px/1.4 Kanit,'Sukhumvit Set','Noto Sans Thai',sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas,#touch{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.lay{position:fixed;inset:0;padding:calc(16px + var(--pt)) calc(18px + var(--pr)) calc(20px + var(--pb)) calc(18px + var(--pl));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.lay.on{opacity:1;visibility:visible}.lay.on button{pointer-events:auto}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;gap:16px;text-align:center;background:linear-gradient(#6f86b4,#d99a7c 62%,#f3bd86);transition:opacity .6s}
+#load.gone{opacity:0;pointer-events:none}#load b{font:italic 800 38px/1.15 Kanit,sans-serif}
+#load div{width:220px;height:10px;border-radius:9px;background:#0003;margin:auto;overflow:hidden}#bar{display:block;height:100%;width:4%;background:var(--gold);transition:width .25s}
+#load.err div{display:none}
+.big{pointer-events:auto;min-height:64px;padding:10px 44px 12px;border-radius:20px;background:var(--red);font:italic 800 28px/1.2 Kanit,sans-serif;box-shadow:0 6px 0 #7d070c,0 16px 34px #30050a80;transition:transform .1s,box-shadow .1s}
+.big:active{transform:translateY(5px);box-shadow:0 1px 0 #7d070c,0 6px 14px #30050a80}
+h1{font:italic 800 clamp(46px,14.5vw,84px)/1.02 Kanit,sans-serif;color:var(--gold);text-shadow:0 3px 0 #a3121a,0 6px 0 #6d0a10,0 14px 34px #3a0a1a99;padding-top:.12em}
+#title{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;background:linear-gradient(#3a1a3055,#0000 34%,#0000 62%,#2a0c1499)}
+#title p{font-size:18px;text-shadow:0 2px 10px #3a0a1acc;max-width:24em;margin:8px auto 0}
+#tbest{font-size:15px;margin-top:12px;min-height:21px;text-shadow:0 1px 8px #300}
+#hud .top{display:flex;justify-content:space-between;align-items:flex-start;padding-right:52px}
+.lab{font-size:14px;opacity:.92;text-shadow:0 1px 6px #2a0c14cc}
+.num{font:italic 800 34px/1 Kanit,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px #2a0c14cc}
+#time{font-size:58px;color:#fff;text-align:center;min-width:1.4em}#time.low{color:#ff4a3a;animation:beat .5s infinite alternate}
+@keyframes beat{to{transform:scale(1.14)}}
+#combo{position:absolute;left:0;right:0;top:calc(104px + var(--pt));text-align:center;font:italic 800 22px/1.2 Kanit,sans-serif;color:var(--gold);text-shadow:0 2px 10px #2a0c14}
+#say{position:absolute;left:12px;right:12px;top:24%;text-align:center;opacity:0;transform:scale(.8);transition:.25s;pointer-events:none}#say.on{opacity:1;transform:none}
+#say b{display:block;font:italic 800 clamp(26px,7.6vw,44px)/1.25 Kanit,sans-serif;text-shadow:0 3px 0 #a3121a,0 8px 26px #2a0c14}#say span{font-size:18px;text-shadow:0 1px 8px #2a0c14}
+#pops{position:absolute;inset:0;pointer-events:none}#pops i{position:absolute;top:42%;font:italic 800 21px/1 Kanit,sans-serif;white-space:nowrap;transform:translateX(-50%);animation:up .8s forwards;text-shadow:0 2px 8px #2a0c14}#pops .good{color:#8dffc0;font-size:27px}#pops .bad{color:#ff7a66;font-size:27px}
+@keyframes up{0%{opacity:0;margin-top:20px}20%{opacity:1;margin-top:0}to{opacity:0;margin-top:-70px}}
+#tip{position:absolute;left:50%;bottom:calc(342px + var(--pb));transform:translateX(-50%);width:max-content;max-width:86vw;background:#2a0f12cc;border-radius:14px;padding:9px 18px;font-size:17px;opacity:0;transition:opacity .3s;text-align:center}#tip.on{opacity:1}
+#mark{position:fixed;left:0;top:0;width:0;height:0}#mark>div{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;font-weight:700;font-size:15px;white-space:nowrap;color:#d8fbff;text-shadow:0 1px 6px #063039,0 0 3px #063039}#arrow{display:none;width:34px;height:34px}#mark.off #arrow{display:block}#mark:not(.off)>div{top:-52px}
+.act{position:absolute;right:calc(20px + var(--pr));border-radius:50%;display:grid;place-content:center;justify-items:center;font:italic 800 19px/1 Kanit,sans-serif;background:conic-gradient(var(--c) calc(var(--v)*1turn),#0004 0);text-shadow:0 1px 6px #0008;transition:transform .1s}
+.act::before{content:'';position:absolute;inset:7px;border-radius:50%;background:var(--d)}.act>*{position:relative}.act:active,.act.dn{transform:scale(.92)}
+#boost{--c:#ffc23d;--d:#c4121acc;width:108px;height:108px;bottom:calc(26px + var(--pb));font-size:25px}
+#meow{--c:#7fe9ff;--d:#1b3a52b0;width:82px;height:82px;bottom:calc(34px + var(--pb));right:calc(142px + var(--pr))}#meow.full{--d:#0f86a6d9;animation:gl 1s infinite alternate}@keyframes gl{to{box-shadow:0 0 26px #7fe9ff}}
+#lift{position:absolute;right:calc(38px + var(--pr));bottom:calc(150px + var(--pb));display:grid;justify-items:center;gap:5px}#lift button{width:72px;height:72px;border-radius:22px;background:#2a0f1299;border:2px solid #fff8;display:grid;place-content:center}#lift button.dn{background:var(--gold);transform:scale(.94)}#alt{font-weight:700;font-size:15px;text-shadow:0 1px 6px #2a0c14}
+#stick{position:fixed;width:124px;height:124px;margin:-62px;border-radius:50%;border:2px solid #fff7;background:#fff1;opacity:0;transition:opacity .15s;pointer-events:none}#stick.on{opacity:1}#nub{position:absolute;left:37px;top:37px;width:46px;height:46px;border-radius:50%;background:#fffc}
+#mute{position:fixed;z-index:5;right:calc(12px + var(--pr));top:calc(12px + var(--pt));width:44px;height:44px;border-radius:50%;background:#2a0f1266;display:grid;place-content:center}#mute[aria-pressed=true] .w{display:none}#mute[aria-pressed=false] .x{display:none}
+#over{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;background:linear-gradient(#3a1a3066,#0000 30%,#2a0c14cc 74%)}
+#over h2{margin-top:34px;font:italic 800 clamp(29px,8.4vw,50px)/1.2 Kanit,sans-serif;color:var(--gold);text-shadow:0 3px 0 #8d0f16,0 10px 30px #3a0a1a}
+#fs{font:italic 800 clamp(56px,18vw,92px)/1 Kanit,sans-serif;text-shadow:0 6px 26px #2a0c14}#rank{font:italic 800 26px/1.3 Kanit,sans-serif;color:var(--gold)}
+.row{display:flex;justify-content:center;gap:26px;margin:12px 0 18px}.row b{display:block;font:italic 800 28px/1.1 Kanit,sans-serif}.row span{font-size:15px}
+@media(orientation:landscape) and (max-height:600px){#title,#over{align-items:flex-start;text-align:left}#title p{margin-left:0;max-width:17em}h1{font-size:clamp(40px,15vh,76px)}.row{justify-content:flex-start;margin:6px 0 12px}#fs{font-size:52px}#over h2{margin-top:34px;font-size:28px}#boost{width:92px;height:92px;bottom:18px}#lift{right:calc(34px + var(--pr));bottom:120px;gap:2px}#lift button{width:62px;height:62px}#meow{bottom:26px;right:calc(130px + var(--pr))}#tip{bottom:24px}#time{font-size:42px}#combo{top:70px}.big{min-height:54px;font-size:24px}}
+@media(prefers-reduced-motion:reduce){#time.low,#meow.full{animation:none}}
+</style></head><body>
+<canvas id="c" aria-label="ฉากเกมแมวลุงบิน"></canvas><div id="touch"></div>
+<div id="stick"><div id="nub"></div></div>
+<section id="title" class="lay"><div><h1>แมวลุง<br>เหินเวหา</h1><p>เจ้าของออกจากบ้านแล้ว ได้เวลาลุงออกบินช่วยลูกแมวทั่วเมือง</p></div><div><button class="big" id="go">ออกบิน</button><div id="tbest"></div></div></section>
+<section id="hud" class="lay"><div class="top"><div><div class="num" id="score">0</div><div class="lab">คะแนน</div></div><div><div class="num" id="time">60</div></div><div><div class="num" id="saved">0</div><div class="lab">ลูกแมว</div></div></div>
+<div id="combo"></div><div id="pops"></div><div id="say" role="status"></div><div id="tip"></div>
+<div id="mark"><div><svg id="arrow" viewBox="0 0 34 34"><path d="M17 3 29 28 17 22 5 28Z" fill="#8df0ff" stroke="#063039" stroke-width="2" stroke-linejoin="round"/></svg><span id="dist"></span></div></div>
+<div id="lift"><button id="up" aria-label="บินขึ้น"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M5 23 17 10l12 13" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="alt"></span><button id="down" aria-label="บินลง"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M5 11l12 13 12-13" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><button class="act" id="meow" style="--v:0"><span>เมี้ยว!</span></button><button class="act" id="boost" style="--v:0"><span>พุ่ง</span></button></section>
+<section id="over" class="lay"><h2>เจ้าของกลับมาแล้ว!<br>แกล้งหลับด่วน</h2><div><div id="fs">0</div><div id="rank"></div><div class="row"><div><b id="fk">0</b><span>ลูกแมวที่ช่วย</span></div><div><b id="ff">0</b><span>ขนมปลา</span></div><div><b id="fc">0</b><span>คอมโบสูงสุด</span></div></div><button class="big" id="again">บินอีกรอบ</button><div id="fb" class="lab" style="margin-top:12px"></div></div></section>
+<button id="mute" aria-label="ปิดเสียง" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9Z" fill="#fff"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button>
+<div id="load"><b>แมวลุงเหินเวหา</b><div><span id="bar"></span></div><span id="loadt">ลุงกำลังผูกผ้าคลุม</span></div>
+<script src="three.min.js"></script><script src="sky.js"></script><script src="catmesh.js"></script><script src="common.js"></script><script src="cat.js"></script><script src="city.js"></script><script src="fx.js"></script><script src="main.js"></script>
+</body></html>
